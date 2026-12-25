@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>お品書きメーカー — 紙の質感のまま、10秒で。</title>
+<meta name="description" content="写真と値段を入れるだけ。紙の質感のお品書きがブラウザで完成。アップロードなし、登録なし。">
+<style>
+:root{--paper:#f3ede2;--ink:#241a14;--accent:#a64228;--muted:#7a6a5c;--line:#d8cbb8;--card:#faf6ec}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP","Noto Sans JP",sans-serif}
+header{padding:28px 20px 8px;max-width:1180px;margin:0 auto}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP",serif;font-size:clamp(28px,5vw,44px);margin:0 0 6px;letter-spacing:.04em}
+h1 .red{color:var(--accent)}
+.lead{color:var(--muted);margin:0 0 4px;font-size:15px;line-height:1.7}
+.badge{display:inline-block;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:2px 12px;font-size:12px;margin-right:6px}
+main{max-width:1180px;margin:0 auto;padding:16px 20px 48px;display:grid;grid-template-columns:minmax(320px,460px) 1fr;gap:28px;align-items:start}
+#previewToggle{display:none}
+@media(max-width:860px){main{display:flex;flex-direction:column}
+.preview-wrap{width:100%;order:-1;position:sticky;top:8px;z-index:5;background:var(--paper);padding:8px 0}
+.preview-wrap canvas{max-height:42vh;width:auto;max-width:100%;margin:0 auto}
+.preview-wrap.collapsed canvas,.preview-wrap.collapsed .note{display:none}
+#previewToggle{display:block;width:100%;margin-bottom:8px}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.panel h2{font-size:15px;margin:0 0 12px;letter-spacing:.08em}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 4px}
+input[type=text],input[type=date],select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px;color:var(--ink)}
+.item{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:#fff8}
+.item.locked{opacity:.75;border-style:dashed}
+.item .row{display:flex;gap:8px;align-items:center}
+.item .row>*{flex:1}
+.item .num{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;font-size:18px;color:var(--accent);flex:0 0 auto}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink);margin:10px 0 0}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+button{cursor:pointer;border-radius:999px;border:1px solid var(--ink);background:transparent;color:var(--ink);padding:10px 18px;font-size:14px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-size:16px;padding:14px 28px;width:100%}
+button.small{padding:6px 12px;font-size:12px}
+.notice{border:1px dashed var(--accent);color:var(--accent);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.7;margin-top:12px;display:none;background:#a642280d}
+.preview-wrap{position:sticky;top:16px}
+canvas{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:6px;box-shadow:0 18px 40px #241a1422;background:var(--paper)}
+.note{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px}
+footer{max-width:1180px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:12px;line-height:1.8}
+</style>
+</head>
+<body>
+<header>
+  <h1>お品書き<span class="red">メーカー</span></h1>
+  <p class="lead">写真と値段を入れるだけ。紙の質感のまま、10秒で。</p>
+  <span class="badge">無料</span><span class="badge">登録なし</span><span class="badge">アップロードなし — すべてブラウザ内処理</span>
+</header>
+<main>
+  <section class="panel" aria-label="入力">
+    <h2>サークル情報</h2>
+    <label for="circle">サークル名</label>
+    <input type="text" id="circle" value="紙と珈琲" maxlength="16">
+    <label for="event">イベント名・スペース</label>
+    <input type="text" id="event" value="東ホール こ-00a" maxlength="24">
+    <label for="date">開催日</label>
+    <input type="date" id="date" value="2026-12-30">
+    <label for="catch">ひとこと（任意）</label>
+    <input type="text" id="catch" value="冬の新刊と、小さな紙もの。" maxlength="28">
+
+    <h2 style="margin-top:24px">頒布物（無料は4点まで）</h2>
+    <p class="note" style="margin:0 0 12px">大きな代表写真には1番目の頒布物の写真が表示されます。2〜4番目の写真は有料パックの2×2表紙カード型テンプレートで使えます。</p>
+    <div id="items"></div>
+    <button id="add" type="button">＋ 頒布物を追加</button>
+    <div class="notice" id="packNotice">
+      5点目からは有料パック（$5）の範囲です。8点まで・テンプレート全種（リソ／2×2表紙カード型）・質感スライダー・A4印刷用PDFが入ります。完売スタンプは無料版でも使えます。<br>
+      ※ 現在準備中です。無料の4点はそのまま書き出せます。
+    </div>
+  </section>
+
+  <section class="preview-wrap" id="previewWrap" aria-label="プレビュー">
+    <button id="previewToggle" type="button" aria-expanded="true">プレビューを隠す</button>
+    <canvas id="cv" width="1080" height="1350"></canvas>
+    <p class="note">プレビューは 1080×1350（4:5）。X・Instagram投稿にそのまま使えます。写真はこの端末の外に出ません。</p>
+    <button class="primary" id="dl" type="button">PNGを保存する</button>
+  </section>
+</main>
+<footer>
+  入力した文字と写真はサーバーに送信されません。ページを閉じると消えます。<br>
+  無料版：頒布物4点まで・完売スタンプ・PNG保存。有料パック（$5・準備中）：8点まで・テンプレート全種（リソ／2×2表紙カード型）・質感スライダー・A4印刷用PDF。
+</footer>
+
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const SERIF='"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP","Noto Serif JP",serif';
+const SANS='"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans CJK JP","Noto Sans JP",sans-serif';
+const INK='#241a14',ACCENT='#a64228',MUTED='#7a6a5c',PAPER='#f3ede2',SAGE='#93a58c';
+let items=[
+ {title:'冬の台所日記',price:'800',tag:'新刊',sold:false,img:null},
+ {title:'雨の日の手帖',price:'600',tag:'既刊',sold:false,img:null},
+ {title:'栞とポストカード',price:'500',tag:'紙もの',sold:true,img:null},
+ {title:'朝の珈琲メモ',price:'700',tag:'既刊',sold:false,img:null},
+];
+const itemsEl=document.getElementById('items');
+function renderEditor(){
+  itemsEl.innerHTML='';
+  items.forEach((it,i)=>{
+    const locked=i>=4;
+    const d=document.createElement('div');d.className='item'+(locked?' locked':'');
+    d.innerHTML=`
+      <div class="row"><span class="num">${i+1}</span>
+        <input type="text" data-k="title" value="${it.title.replace(/"/g,'&quot;')}" maxlength="20" placeholder="タイトル" ${locked?'disabled':''}>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <select data-k="tag" ${locked?'disabled':''}>
+          ${['新刊','既刊','紙もの','グッズ'].map(t=>`<option ${t===it.tag?'selected':''}>${t}</option>`).join('')}
+        </select>
+        <input type="text" data-k="price" value="${it.price}" inputmode="numeric" maxlength="5" pattern="[0-9]*" placeholder="頒布価格（円）" ${locked?'disabled':''}>
+      </div>
+      <label style="margin-top:10px">表紙・写真（任意）</label>
+      <input type="file" accept="image/*" data-k="file" ${locked?'disabled':''}>
+      <div class="row" style="margin-top:6px">
+        <label class="chk"><input type="checkbox" data-k="sold" ${it.sold?'checked':''} ${locked?'disabled':''}> 完売スタンプ</label>
+        <button type="button" class="small" data-k="del">削除</button>
+      </div>
+      ${locked?'<p class="note" style="margin:8px 0 0">有料パック（$5・準備中）で使えます。</p>':''}`;
+    d.querySelectorAll('[data-k]').forEach(el=>{
+      el.addEventListener('input',e=>{
+        const k=e.target.dataset.k;
+        if(k==='del')return;
+        if(k==='sold')it.sold=e.target.checked;
+        else if(k==='file'){
+          const f=e.target.files[0];if(!f)return;
+          const img=new Image();img.onload=()=>{it.img=img;draw()};img.src=URL.createObjectURL(f);return;
+        } else if(k==='price'){
+          const v=e.target.value.replace(/[^0-9]/g,'').slice(0,5);
+          e.target.value=v;it.price=v;
+        } else it[k]=e.target.value;
+        draw();
+      });
+      if(el.dataset.k==='del')el.addEventListener('click',()=>{items.splice(i,1);sync();});
+    });
+    itemsEl.appendChild(d);
+  });
+  document.getElementById('packNotice').style.display=items.length>4?'block':'none';
+}
+function sync(){renderEditor();draw();}
+document.getElementById('add').addEventListener('click',()=>{
+  if(items.length>=8)return;
+  items.push({title:'',price:'',tag:'既刊',sold:false,img:null});sync();
+});
+['circle','event','date','catch'].forEach(id=>document.getElementById(id).addEventListener('input',draw));
+
+// paper grain (pre-rendered noise tile)
+const noise=document.createElement('canvas');noise.width=noise.height=256;
+(()=>{const n=noise.getContext('2d'),id=n.createImageData(256,256);
+ for(let i=0;i<id.data.length;i+=4){const v=225+Math.random()*30;id.data[i]=v;id.data[i+1]=v-8;id.data[i+2]=v-22;id.data[i+3]=26;}
+ n.putImageData(id,0,0);})();
+
+function fitFont(text,maxW,base,weight,family){
+  let s=base;ctx.font=`${weight} ${s}px ${family}`;
+  while(ctx.measureText(text).width>maxW&&s>18){s-=2;ctx.font=`${weight} ${s}px ${family}`;}
+  return s;
+}
+function drawStillLife(x,y,w,h){
+  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+  ctx.fillStyle='#ece1cd';ctx.fillRect(x,y,w,h);
+  ctx.fillStyle=SAGE;ctx.fillRect(x,y+h*0.78,w,h*0.22);
+  ctx.fillStyle=ACCENT;ctx.beginPath();ctx.arc(x+w*0.78,y+h*0.42,h*0.30,0,7);ctx.fill();
+  // stacked books
+  ctx.fillStyle=INK;ctx.fillRect(x+w*0.14,y+h*0.68,w*0.46,h*0.10);
+  ctx.fillStyle=ACCENT;ctx.fillRect(x+w*0.17,y+h*0.60,w*0.42,h*0.08);
+  ctx.fillStyle='#faf6ec';ctx.strokeStyle=INK;ctx.lineWidth=3;
+  ctx.fillRect(x+w*0.19,y+h*0.51,w*0.44,h*0.09);ctx.strokeRect(x+w*0.19,y+h*0.51,w*0.44,h*0.09);
+  // cup
+  ctx.beginPath();ctx.roundRect(x+w*0.62,y+h*0.64,w*0.16,h*0.14,18);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(x+w*0.815,y+h*0.71,h*0.045,-1.2,1.2);ctx.stroke();
+  // stems
+  ctx.strokeStyle=INK;ctx.lineWidth=3;
+  [0.24,0.33,0.42].forEach((px,i)=>{
+    ctx.beginPath();ctx.moveTo(x+w*px,y+h*0.51);
+    ctx.quadraticCurveTo(x+w*(px+0.02),y+h*0.34,x+w*px,y+h*0.22);ctx.stroke();
+    ctx.fillStyle=SAGE;ctx.beginPath();ctx.arc(x+w*px,y+h*0.19,h*0.055,0,7);ctx.fill();ctx.stroke();
+  });
+  ctx.restore();
+  ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
+}
+function draw(){
+  const W=1080,H=1350;
+  ctx.fillStyle=PAPER;ctx.fillRect(0,0,W,H);
+  const pat=ctx.createPattern(noise,'repeat');ctx.fillStyle=pat;ctx.fillRect(0,0,W,H);
+  // vignette
+  const g=ctx.createRadialGradient(W/2,H/2,H*0.35,W/2,H/2,H*0.85);
+  g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(60,40,20,0.10)');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+
+  const circle=document.getElementById('circle').value||'サークル名';
+  const ev=document.getElementById('event').value;
+  const date=document.getElementById('date').value;
+  const catch_=document.getElementById('catch').value;
+  const dateStr=date?date.replaceAll('-','.'):'';
+
+  // top line
+  ctx.fillStyle=MUTED;ctx.font=`400 30px ${SANS}`;ctx.textAlign='left';ctx.textBaseline='alphabetic';
+  
+  ctx.textAlign='right';ctx.fillText([dateStr,ev].filter(Boolean).join('　'),1000,84);
+  ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(80,108);ctx.lineTo(1000,108);ctx.stroke();
+
+  // vertical title right
+  ctx.strokeStyle=ACCENT;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(906,168);ctx.lineTo(906,560);ctx.stroke();
+  ctx.fillStyle=INK;ctx.textAlign='center';
+  ctx.font=`700 92px ${SERIF}`;
+  'お品書き'.split('').forEach((c,i)=>ctx.fillText(c,962,252+i*104));
+
+  // circle name + catch
+  ctx.textAlign='left';
+  fitFont(circle,760,96,'700',SERIF);ctx.fillStyle=INK;ctx.fillText(circle,80,268);
+  if(catch_){fitFont(catch_,760,44,'400',SERIF);ctx.fillStyle='#4a3a2e';ctx.fillText(catch_,80,356);}
+
+  // hero: first item photo or still life
+  const hero=items[0]&&items[0].img?items[0]:null;
+  const hx=80,hy=420,hw=760,hh=400;
+  if(hero){
+    ctx.save();ctx.beginPath();ctx.rect(hx,hy,hw,hh);ctx.clip();
+    const s=Math.max(hw/hero.img.width,hh/hero.img.height);
+    ctx.drawImage(hero.img,hx+(hw-hero.img.width*s)/2,hy+(hh-hero.img.height*s)/2,hero.img.width*s,hero.img.height*s);
+    ctx.restore();ctx.strokeStyle=INK;ctx.lineWidth=2;ctx.strokeRect(hx,hy,hw,hh);
+  } else drawStillLife(hx,hy,hw,hh);
+
+  // item rows (free: first 4)
+  const rows=items.slice(0,4);
+  let y=920;
+  rows.forEach(it=>{
+    ctx.textAlign='left';ctx.fillStyle=ACCENT;ctx.font=`700 34px ${SANS}`;
+    ctx.fillText(it.tag,80,y);
+    ctx.fillStyle=INK;fitFont(it.title||'（タイトル）',540,44,'700',SERIF);
+    ctx.fillText(it.title||'（タイトル）',216,y);
+    ctx.textAlign='right';ctx.font=`700 44px ${SANS}`;
+    const digits=String(it.price||'').replace(/[^0-9]/g,'');
+    const price=digits?('¥'+Number(digits).toLocaleString('ja-JP')):'';
+    if(!it.sold)ctx.fillText(price,1000,y);
+    ctx.strokeStyle='#d8cbb8';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(80,y+22);ctx.lineTo(1000,y+22);ctx.stroke();
+    if(it.sold){
+      ctx.save();ctx.translate(888,y-20);ctx.rotate(-0.10);
+      ctx.strokeStyle=ACCENT;ctx.lineWidth=4;
+      ctx.beginPath();ctx.roundRect(-100,-28,200,56,10);ctx.stroke();
+      ctx.fillStyle=ACCENT;ctx.font=`700 40px ${SERIF}`;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText('完売',0,2);ctx.restore();ctx.textBaseline='alphabetic';
+    }
+    y+=92;
+  });
+
+  ctx.textAlign='left';ctx.fillStyle=MUTED;ctx.font=`400 30px ${SANS}`;
+  ctx.fillText('写真と値段を入れるだけ。紙の質感のまま、10秒で。',80,1300);
+}
+document.getElementById('dl').addEventListener('click',()=>{
+  draw();
+  const a=document.createElement('a');
+  a.download='oshinagaki.png';a.href=cv.toDataURL('image/png');a.click();
+});
+document.getElementById('previewToggle').addEventListener('click',e=>{
+  const w=document.getElementById('previewWrap');
+  const collapsed=w.classList.toggle('collapsed');
+  e.target.textContent=collapsed?'プレビューを表示する':'プレビューを隠す';
+  e.target.setAttribute('aria-expanded',String(!collapsed));
+});
+sync();
+</script>
+</body>
+</html>
